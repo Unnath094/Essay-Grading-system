@@ -62,11 +62,33 @@
 
     <!-- ===== GRADE ===== -->
     <section id="tab-grade" class="tab-panel" role="tabpanel" aria-labelledby="tab-btn-grade">
-      <div class="essay-selector" id="essaySelector" role="group" aria-label="Select an essay to grade"></div>
+      <div class="grade-toolbar">
+        <div class="essay-selector" id="essaySelector" role="group" aria-label="Select an essay to grade"></div>
+        <button class="essay-btn add-essay-btn" id="toggleCustomBtn" type="button" aria-expanded="false" aria-controls="customEssayForm">
+          + Add custom essay
+        </button>
+      </div>
+
+      <form class="custom-essay-form" id="customEssayForm" hidden>
+        <div class="custom-form-header">
+          <h3>Add a custom essay</h3>
+          <button class="link-btn" id="cancelCustomBtn" type="button">Cancel</button>
+        </div>
+        <label class="field-label" for="customTitleInput">Title</label>
+        <input class="text-input" id="customTitleInput" type="text" maxlength="60" placeholder="e.g., My Draft Essay">
+        <label class="field-label" for="customTextInput">Essay text</label>
+        <textarea class="text-area" id="customTextInput" rows="6" placeholder="Paste or type your essay here (at least 20 words recommended)..."></textarea>
+        <div class="custom-form-footer">
+          <span class="meta-text" id="customWordPreview">0 words</span>
+          <button class="action-btn btn-compact" type="submit">Save &amp; open essay</button>
+        </div>
+      </form>
+
       <div class="essay-meta">
         <span id="essayQualityTag"></span>
         <span id="essayWordCount" class="meta-text"></span>
         <span id="essayReadTime" class="meta-text"></span>
+        <button class="link-btn link-danger" id="deleteCustomBtn" type="button" hidden>Delete custom essay</button>
       </div>
       <article class="essay-box" id="essayText" aria-label="Essay content"></article>
 

@@ -343,6 +343,120 @@ body {
 /* ============================================================
    ESSAY SELECTOR & VIEWER
    ============================================================ */
+.grade-toolbar {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-bottom: 1.5rem;
+}
+
+.grade-toolbar .essay-selector {
+  margin-bottom: 0;
+}
+
+.add-essay-btn {
+  align-self: flex-start;
+  border-style: dashed;
+  border-color: var(--blue);
+  color: var(--blue);
+}
+
+.add-essay-btn:hover {
+  background: var(--blue-bg);
+  color: #fff;
+}
+
+.custom-essay-form {
+  background: var(--bg-glass-card);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-lg);
+  padding: 1.25rem 1.5rem;
+  margin-bottom: 1.5rem;
+  animation: fadeIn 0.25s ease-out;
+}
+
+.custom-form-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 1rem;
+}
+
+.custom-form-header h3 {
+  font-size: 15px;
+  font-weight: 600;
+  color: #fff;
+}
+
+.text-input,
+.text-area {
+  width: 100%;
+  font-family: inherit;
+  font-size: 14px;
+  padding: 10px 14px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  background: rgba(0, 0, 0, 0.45);
+  color: var(--text);
+  outline: none;
+  margin-bottom: 1rem;
+  transition: border-color 0.2s ease;
+}
+
+.text-input:focus,
+.text-area:focus {
+  border-color: var(--blue);
+}
+
+.text-area {
+  resize: vertical;
+  min-height: 130px;
+  line-height: 1.65;
+}
+
+.custom-form-footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.btn-compact {
+  width: auto;
+  padding: 10px 20px;
+  margin-bottom: 0;
+  font-size: 14px;
+}
+
+.link-btn {
+  background: none;
+  border: none;
+  color: var(--text-secondary);
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  padding: 4px 6px;
+  border-radius: 6px;
+  transition: color 0.2s ease, background 0.2s ease;
+}
+
+.link-btn:hover {
+  color: #fff;
+  background: var(--bg-glass-hover);
+}
+
+.link-danger {
+  margin-left: auto;
+  color: var(--red);
+}
+
+.link-danger:hover {
+  color: #fca5a5;
+  background: var(--red-bg);
+}
+
 .essay-selector {
   display: flex;
   flex-wrap: wrap;

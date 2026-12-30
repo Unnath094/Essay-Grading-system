@@ -128,6 +128,21 @@ function bindEvents() {
 
   const resetDataBtn = document.getElementById('resetDataBtn');
   if (resetDataBtn) resetDataBtn.addEventListener('click', handleResetData);
+
+  const toggleCustomBtn = document.getElementById('toggleCustomBtn');
+  if (toggleCustomBtn) toggleCustomBtn.addEventListener('click', () => toggleCustomForm());
+
+  const cancelCustomBtn = document.getElementById('cancelCustomBtn');
+  if (cancelCustomBtn) cancelCustomBtn.addEventListener('click', () => toggleCustomForm(false));
+
+  const customEssayForm = document.getElementById('customEssayForm');
+  if (customEssayForm) customEssayForm.addEventListener('submit', handleCustomEssaySubmit);
+
+  const customTextInput = document.getElementById('customTextInput');
+  if (customTextInput) customTextInput.addEventListener('input', updateCustomWordPreview);
+
+  const deleteCustomBtn = document.getElementById('deleteCustomBtn');
+  if (deleteCustomBtn) deleteCustomBtn.addEventListener('click', handleDeleteCustomEssay);
 }
 
 function updateApiStatus() {
@@ -260,6 +275,11 @@ function loadEssay(id) {
   const tagWrap = document.getElementById('essayQualityTag');
   tagWrap.textContent = '';
   tagWrap.appendChild(createQualityBadge(essay.quality));
+
+  const deleteBtn = document.getElementById('deleteCustomBtn');
+  if (deleteBtn) {
+    deleteBtn.hidden = essay.quality !== 'custom';
+  }
 
   const humanScores = getHumanScores(essay);
   SCORE_KEYS.forEach(key => {
@@ -521,6 +541,89 @@ function handleResetData() {
   if (exportCsvBtn) exportCsvBtn.disabled = true;
 
   showToast('Cleared saved grades and human score edits.', 'info');
+}
+
+/* ============================================================
+   CUSTOM ESSAY COMPOSER
+   ============================================================ */
+function toggleCustomForm(forceOpen) {
+  const form = document.getElementById('customEssayForm');
+  const toggleBtn = document.getElementById('toggleCustomBtn');
+  if (!form || !toggleBtn) return;
+
+  const shouldOpen = typeof forceOpen === 'boolean' ? forceOpen : form.hidden;
+  form.hidden = !shouldOpen;
+  toggleBtn.setAttribute('aria-expanded', String(shouldOpen));
+
+  if (shouldOpen) {
+    document.getElementById('customTitleInput').focus();
+  }
+}
+
+function updateCustomWordPreview() {
+  const text = document.getElementById('customTextInput').value;
+  document.getElementById('customWordPreview').textContent = `${countWords(text)} words`;
+}
+
+function handleCustomEssaySubmit(event) {
+  event.preventDefault();
+  const titleInput = document.getElementById('customTitleInput');
+  const textInput = document.getElementById('customTextInput');
+
+  const rawTitle = titleInput.value.trim();
+  const rawText = textInput.value.trim();
+  const words = countWords(rawText);
+
+  if (words < 10) {
+    showToast('Please enter at least 10 words for your essay.', 'warn');
+    textInput.focus();
+    return;
+  }
+
+  const nextNum = (appState.customEssays || []).length + 1;
+  const newEssay = {
+    id: Date.now(),
+    quality: 'custom',
+    title: rawTitle || `Custom ${nextNum}`,
+    text: rawText,
+    humanScores: { thesis: 15, evidence: 15, org: 15, lang: 15 }
+  };
+
+  appState.customEssays.push(newEssay);
+  saveStoredState(appState);
+
+  titleInput.value = '';
+  textInput.value = '';
+  updateCustomWordPreview();
+  toggleCustomForm(false);
+
+  currentEssayId = newEssay.id;
+  buildEssaySelector();
+  buildConsistencySelect();
+  loadEssay(newEssay.id);
+  if (document.getElementById('compareChartArea').classList.contains('visible')) {
+    refreshCompareView();
+  }
+  showToast(`Added "${newEssay.title}". Ready to grade!`, 'success');
+}
+
+function handleDeleteCustomEssay() {
+  const essay = getEssayById(currentEssayId);
+  if (essay.quality !== 'custom') return;
+
+  appState.customEssays = appState.customEssays.filter(e => e.id !== essay.id);
+  delete appState.llmScores[essay.id];
+  delete appState.humanOverrides[essay.id];
+  saveStoredState(appState);
+
+  currentEssayId = ESSAYS[0].id;
+  buildEssaySelector();
+  buildConsistencySelect();
+  loadEssay(currentEssayId);
+  if (document.getElementById('compareChartArea').classList.contains('visible')) {
+    refreshCompareView();
+  }
+  showToast(`Deleted "${essay.title}".`, 'info');
 }
 
 async function runBatchGrading(force = false) {
