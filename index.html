@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Rubric-based AI essay grading notebook with human score comparison, consistency testing, and offline heuristic simulation mode.">
+  <title>Essay Grading Notebook</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/styles.css">
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js" defer></script>
+  <script src="js/data.js" defer></script>
+  <script src="js/storage.js" defer></script>
+  <script src="js/grading.js" defer></script>
+  <script src="js/charts.js" defer></script>
+  <script src="js/app.js" defer></script>
+</head>
+<body>
+
+  <div class="ambient-bg" aria-hidden="true">
+    <div class="orb orb-1"></div>
+    <div class="orb orb-2"></div>
+    <div class="orb orb-3"></div>
+  </div>
+  <div class="grid-overlay" aria-hidden="true"></div>
+
+  <main class="shell">
+
+    <header class="app-header">
+      <h1>&#10024; Essay Grading Notebook</h1>
+      <p>Rubric-based AI scoring &middot; Human comparison &middot; Consistency testing</p>
+    </header>
+
+    <section class="api-key-bar" aria-label="API Configuration">
+      <label for="apiKeyInput">Anthropic API key</label>
+      <input
+        type="password"
+        id="apiKeyInput"
+        placeholder="sk-ant-... (Leave blank for Simulation Mode)"
+        autocomplete="off"
+        spellcheck="false"
+      >
+      <span class="api-status sim" id="apiStatus" role="status" aria-live="polite">Simulation Mode</span>
+    </section>
+
+    <nav class="tab-bar" role="tablist" aria-label="Grading workspace sections">
+      <button class="tab active" role="tab" id="tab-btn-rubric" aria-selected="true" aria-controls="tab-rubric" data-tab="rubric" type="button">Rubric</button>
+      <button class="tab" role="tab" id="tab-btn-grade" aria-selected="false" aria-controls="tab-grade" data-tab="grade" type="button">Grade essays</button>
+      <button class="tab" role="tab" id="tab-btn-compare" aria-selected="false" aria-controls="tab-compare" data-tab="compare" type="button">LLM vs human</button>
+      <button class="tab" role="tab" id="tab-btn-consistency" aria-selected="false" aria-controls="tab-consistency" data-tab="consistency" type="button">Consistency test</button>
+    </nav>
+
+    <!-- ===== RUBRIC ===== -->
+    <section id="tab-rubric" class="tab-panel active" role="tabpanel" aria-labelledby="tab-btn-rubric">
+      <div class="rubric-grid" id="rubricGrid"></div>
+      <div class="rubric-guide" id="rubricGuide">
+        <strong>Scoring guide:</strong> Each dimension scored 0&ndash;25. Total = 100.<br>
+        90&ndash;100: Exceptional &middot; 80&ndash;89: Proficient &middot; 70&ndash;79: Developing &middot; 60&ndash;69: Beginning &middot; &lt;60: Needs revision
+      </div>
+    </section>
+
+    <!-- ===== GRADE ===== -->
+    <section id="tab-grade" class="tab-panel" role="tabpanel" aria-labelledby="tab-btn-grade">
+      <div class="essay-selector" id="essaySelector" role="group" aria-label="Select an essay to grade"></div>
+      <div class="essay-meta">
+        <span id="essayQualityTag"></span>
+        <span id="essayWordCount" class="meta-text"></span>
+        <span id="essayReadTime" class="meta-text"></span>
+      </div>
+      <article class="essay-box" id="essayText" aria-label="Essay content"></article>
+
+      <div class="score-panel">
+        <div class="score-card">
+          <div class="scores-heading">&#128100; Human scores</div>
+          <div class="score-row"><label for="h-thesis">Thesis &amp; argument</label><input class="score-input" id="h-thesis" type="number" min="0" max="25" inputmode="numeric"></div>
+          <div class="score-row"><label for="h-evidence">Evidence &amp; support</label><input class="score-input" id="h-evidence" type="number" min="0" max="25" inputmode="numeric"></div>
+          <div class="score-row"><label for="h-org">Organization &amp; flow</label><input class="score-input" id="h-org" type="number" min="0" max="25" inputmode="numeric"></div>
+          <div class="score-row"><label for="h-lang">Language &amp; style</label><input class="score-input" id="h-lang" type="number" min="0" max="25" inputmode="numeric"></div>
+          <div class="score-row total-row"><span>Total</span><span class="score-val" id="h-total">&mdash;</span></div>
+        </div>
+        <div class="score-card">
+          <div class="scores-heading">&#129302; AI scores</div>
+          <div class="score-row"><span>Thesis &amp; argument</span><span class="score-val" id="l-thesis">&mdash;</span></div>
+          <div class="score-row"><span>Evidence &amp; support</span><span class="score-val" id="l-evidence">&mdash;</span></div>
+          <div class="score-row"><span>Organization &amp; flow</span><span class="score-val" id="l-org">&mdash;</span></div>
+          <div class="score-row"><span>Language &amp; style</span><span class="score-val" id="l-lang">&mdash;</span></div>
+          <div class="score-row total-row"><span>Total</span><span class="score-val" id="l-total">&mdash;</span></div>
+        </div>
+      </div>
+
+      <button class="action-btn" id="gradeBtn" type="button">
+        &#129302; Grade with AI
+      </button>
+      <div class="feedback-box" id="feedbackBox" role="region" aria-live="polite" aria-label="AI feedback"></div>
+    </section>
+
+    <!-- ===== COMPARE ===== -->
+    <section id="tab-compare" class="tab-panel" role="tabpanel" aria-labelledby="tab-btn-compare">
+      <h2 class="section-title">Score comparison: AI vs Human</h2>
+      <div class="progress-bar" id="batchProgress" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+        <div class="progress-fill" id="batchFill"></div>
+      </div>
+      <div class="action-row">
+        <button class="action-btn" id="batchBtn" type="button">
+          &#9654; Grade all essays
+        </button>
+      </div>
+
+      <div id="compareChartArea" class="chart-container-wrap">
+        <div class="chart-legend">
+          <span><span class="legend-dot dot-human"></span>Human</span>
+          <span><span class="legend-dot dot-ai"></span>AI / LLM</span>
+        </div>
+        <div class="chart-canvas-box">
+          <canvas id="compChart" role="img" aria-label="Bar chart comparing human and AI scores across essays"></canvas>
+        </div>
+        <div class="table-scroll">
+          <table class="comp-table">
+            <thead>
+              <tr>
+                <th>Essay</th>
+                <th>Quality</th>
+                <th>Human</th>
+                <th>AI Score</th>
+                <th>Diff</th>
+                <th>Agreement</th>
+              </tr>
+            </thead>
+            <tbody id="compTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== CONSISTENCY ===== -->
+    <section id="tab-consistency" class="tab-panel" role="tabpanel" aria-labelledby="tab-btn-consistency">
+      <h2 class="section-title">Consistency test: Grading stability</h2>
+      <label class="field-label" for="consistencySelect">Select an essay to test 3&times;:</label>
+      <select id="consistencySelect"></select>
+
+      <div class="progress-bar" id="consProgress" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+        <div class="progress-fill" id="consFill"></div>
+      </div>
+      <button class="action-btn" id="consBtn" type="button">
+        &#8635; Run Consistency Test
+      </button>
+
+      <div id="consChartArea" class="chart-container-wrap">
+        <div class="cons-grid" id="consCards">
+          <div class="cons-card"><div class="run-label">Run 1</div><div class="run-score" id="cons-s1">&mdash;</div><div class="run-sub" id="cons-d1"></div></div>
+          <div class="cons-card"><div class="run-label">Run 2</div><div class="run-score" id="cons-s2">&mdash;</div><div class="run-sub" id="cons-d2"></div></div>
+          <div class="cons-card"><div class="run-label">Run 3</div><div class="run-score" id="cons-s3">&mdash;</div><div class="run-sub" id="cons-d3"></div></div>
+        </div>
+        <div class="stat-grid">
+          <div class="stat-card"><div class="stat-label">Mean Score</div><div class="stat-val" id="cons-mean">&mdash;</div></div>
+          <div class="stat-card"><div class="stat-label">Std Deviation</div><div class="stat-val stat-green" id="cons-std">&mdash;</div></div>
+          <div class="stat-card"><div class="stat-label">Score Range</div><div class="stat-val stat-amber" id="cons-range">&mdash;</div></div>
+        </div>
+        <div class="chart-canvas-box">
+          <canvas id="consChart" role="img" aria-label="Radar chart showing score stability across 3 grading runs"></canvas>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <div class="toast-container" id="toastContainer" aria-live="polite" aria-atomic="true"></div>
+
+</body>
+</html>
