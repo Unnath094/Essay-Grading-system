@@ -89,6 +89,8 @@ function initApp() {
 
   if (Object.keys(appState.llmScores).length > 0) {
     const batchBtn = document.getElementById('batchBtn');
+    const exportCsvBtn = document.getElementById('exportCsvBtn');
+    if (exportCsvBtn) exportCsvBtn.disabled = false;
     if (batchBtn && getAllEssays().every(e => Boolean(appState.llmScores[e.id]))) {
       hasRunBatch = true;
       batchBtn.textContent = '\u21BB Re-grade all essays';
@@ -120,6 +122,12 @@ function bindEvents() {
 
   const consBtn = document.getElementById('consBtn');
   if (consBtn) consBtn.addEventListener('click', runConsistencyTest);
+
+  const exportCsvBtn = document.getElementById('exportCsvBtn');
+  if (exportCsvBtn) exportCsvBtn.addEventListener('click', exportComparisonCsv);
+
+  const resetDataBtn = document.getElementById('resetDataBtn');
+  if (resetDataBtn) resetDataBtn.addEventListener('click', handleResetData);
 }
 
 function updateApiStatus() {
@@ -356,6 +364,8 @@ async function gradeCurrentEssay() {
     saveStoredState(appState);
     showLLMScores(result, true);
     renderFeedback(result);
+    const exportCsvBtn = document.getElementById('exportCsvBtn');
+    if (exportCsvBtn) exportCsvBtn.disabled = false;
     if (document.getElementById('compareChartArea').classList.contains('visible')) {
       refreshCompareView();
     }
@@ -373,6 +383,7 @@ async function gradeCurrentEssay() {
    ============================================================ */
 function refreshCompareView() {
   const essays = getAllEssays();
+  updateComparisonKpis(essays);
   renderComparisonChart(
     document.getElementById('compChart'),
     essays,
@@ -380,6 +391,136 @@ function refreshCompareView() {
     appState.llmScores
   );
   renderCompTable(essays);
+  const exportCsvBtn = document.getElementById('exportCsvBtn');
+  if (exportCsvBtn) {
+    exportCsvBtn.disabled = essays.every(e => !appState.llmScores[e.id]);
+  }
+}
+
+function updateComparisonKpis(essays) {
+  const graded = essays.filter(e => appState.llmScores[e.id] && appState.llmScores[e.id].source !== 'error');
+  const avgHumanEl = document.getElementById('kpi-avg-human');
+  const avgAiEl = document.getElementById('kpi-avg-ai');
+  const maeEl = document.getElementById('kpi-mae');
+  const agreeEl = document.getElementById('kpi-agreement');
+  if (!avgHumanEl || !avgAiEl || !maeEl || !agreeEl) return;
+
+  if (graded.length === 0) {
+    avgHumanEl.textContent = '\u2014';
+    avgAiEl.textContent = '\u2014';
+    maeEl.textContent = '\u2014';
+    agreeEl.textContent = '\u2014';
+    return;
+  }
+
+  const humanTotals = graded.map(e => getHumanTotal(e));
+  const aiTotals = graded.map(e => appState.llmScores[e.id].total);
+  const diffs = graded.map((e, i) => Math.abs(aiTotals[i] - humanTotals[i]));
+  const strongCount = diffs.filter(d => d <= 5).length;
+
+  const avgHuman = humanTotals.reduce((a, b) => a + b, 0) / graded.length;
+  const avgAi = aiTotals.reduce((a, b) => a + b, 0) / graded.length;
+  const mae = diffs.reduce((a, b) => a + b, 0) / graded.length;
+  const strongPct = (strongCount / graded.length) * 100;
+
+  avgHumanEl.textContent = avgHuman.toFixed(1);
+  avgAiEl.textContent = avgAi.toFixed(1);
+  maeEl.textContent = mae.toFixed(1);
+  agreeEl.textContent = `${Math.round(strongPct)}%`;
+}
+
+function csvEscape(value) {
+  const str = String(value ?? '');
+  if (/[",\n\r]/.test(str)) {
+    return `"${str.replace(/"/g, '""')}"`;
+  }
+  return str;
+}
+
+function exportComparisonCsv() {
+  const essays = getAllEssays();
+  const headers = [
+    'Essay',
+    'Quality',
+    'Word Count',
+    'Human Thesis',
+    'Human Evidence',
+    'Human Org',
+    'Human Lang',
+    'Human Total',
+    'AI Thesis',
+    'AI Evidence',
+    'AI Org',
+    'AI Lang',
+    'AI Total',
+    'Diff (AI - Human)',
+    'Agreement',
+    'Source'
+  ];
+
+  const rows = essays.map(essay => {
+    const h = getHumanScores(essay);
+    const hTotal = getHumanTotal(essay);
+    const ai = appState.llmScores[essay.id];
+    const diff = ai ? ai.total - hTotal : '';
+    const abs = ai ? Math.abs(diff) : null;
+    const agree = !ai ? 'Pending' : abs <= 5 ? 'Strong' : abs <= 10 ? 'Moderate' : 'Weak';
+    return [
+      essay.title,
+      QUALITY_LABELS[essay.quality] || 'Custom',
+      countWords(essay.text),
+      h.thesis,
+      h.evidence,
+      h.org,
+      h.lang,
+      hTotal,
+      ai ? ai.thesis : '',
+      ai ? ai.evidence : '',
+      ai ? ai.org : '',
+      ai ? ai.lang : '',
+      ai ? ai.total : '',
+      diff,
+      agree,
+      ai ? ai.source : ''
+    ].map(csvEscape).join(',');
+  });
+
+  const csvContent = [headers.map(csvEscape).join(','), ...rows].join('\r\n');
+  const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = 'essay-grading-comparison.csv';
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  URL.revokeObjectURL(url);
+  showToast('Exported comparison table to CSV.', 'success');
+}
+
+function handleResetData() {
+  clearStoredState();
+  appState.llmScores = {};
+  appState.humanOverrides = {};
+  appState.customEssays = [];
+  hasRunBatch = false;
+  consResults = [];
+
+  if (!getAllEssays().some(e => e.id === currentEssayId)) {
+    currentEssayId = ESSAYS[0].id;
+  }
+
+  buildEssaySelector();
+  buildConsistencySelect();
+  loadEssay(currentEssayId);
+
+  document.getElementById('compareChartArea').classList.remove('visible');
+  document.getElementById('consChartArea').classList.remove('visible');
+  document.getElementById('batchBtn').textContent = '\u25B6 Grade all essays';
+  const exportCsvBtn = document.getElementById('exportCsvBtn');
+  if (exportCsvBtn) exportCsvBtn.disabled = true;
+
+  showToast('Cleared saved grades and human score edits.', 'info');
 }
 
 async function runBatchGrading(force = false) {

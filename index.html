@@ -105,9 +105,21 @@
         <button class="action-btn" id="batchBtn" type="button">
           &#9654; Grade all essays
         </button>
+        <button class="action-btn btn-secondary" id="exportCsvBtn" type="button" disabled>
+          &#11015; Export CSV
+        </button>
+        <button class="action-btn btn-secondary btn-danger" id="resetDataBtn" type="button">
+          &#8634; Reset saved data
+        </button>
       </div>
 
       <div id="compareChartArea" class="chart-container-wrap">
+        <div class="kpi-grid" aria-label="Comparison summary metrics">
+          <div class="stat-card"><div class="stat-label">Avg Human</div><div class="stat-val" id="kpi-avg-human">&mdash;</div></div>
+          <div class="stat-card"><div class="stat-label">Avg AI</div><div class="stat-val stat-green" id="kpi-avg-ai">&mdash;</div></div>
+          <div class="stat-card"><div class="stat-label">Mean Abs Error</div><div class="stat-val stat-amber" id="kpi-mae">&mdash;</div></div>
+          <div class="stat-card"><div class="stat-label">Strong Agreement</div><div class="stat-val stat-violet" id="kpi-agreement">&mdash;</div></div>
+        </div>
         <div class="chart-legend">
           <span><span class="legend-dot dot-human"></span>Human</span>
           <span><span class="legend-dot dot-ai"></span>AI / LLM</span>
